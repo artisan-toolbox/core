@@ -54,11 +54,13 @@ try {
         use ArtisanToolbox\Core\Brasilian\PhoneType;
         use ArtisanToolbox\Core\Brasilian\Rules\DocumentRule;
         use ArtisanToolbox\Core\Brasilian\Rules\PhoneRule;
+        use Illuminate\Contracts\Console\Kernel;
         use Illuminate\Support\Facades\Validator;
 
         require 'vendor/autoload.php';
         $app = Illuminate\Foundation\Application::configure(getcwd())->create();
-        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $console = $app->make(Kernel::class);
+        $console->bootstrap();
 
         if (! Illuminate\Support\Arr::hasMacro('sift')) {
             fwrite(STDERR, "Laravel did not discover the Core service provider.\n");
@@ -110,7 +112,15 @@ try {
             exit(1);
         }
 
-        echo "Laravel discovered Core. Sift, Brazilian values, and the bundled Boost skill are available.\n";
+        if ($console->call('core:s3-versioning', ['action' => 'status']) !== 1
+            || ! str_contains($console->output(), 'Install league/flysystem-aws-s3-v3')
+        ) {
+            fwrite(STDERR, "The S3 versioning command did not explain that the S3 adapter is optional.\n");
+
+            exit(1);
+        }
+
+        echo "Laravel discovered Core. Sift, Brazilian values, and the bundled Boost skill are available. S3 support is opt-in.\n";
         PHP], $application)->mustRun($streamOutput);
 } finally {
     $files->deleteDirectory($directory);

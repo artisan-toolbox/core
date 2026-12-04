@@ -1,7 +1,7 @@
 ---
 name: core-development
 description: >
-  Apply Artisan Toolbox Core conditional arrays, translated model attributes, cross-domain Inertia middleware, and Brazilian CPF, CNPJ, and phone validation in Laravel applications.
+  Apply Artisan Toolbox Core conditional arrays, translated model attributes, cross-domain Inertia middleware, Brazilian CPF, CNPJ, and phone validation, and S3 versioning and retention in Laravel applications.
 license: MIT
 metadata:
   author: Allan Mariucci Carvalho
@@ -53,6 +53,20 @@ Use this skill when a Laravel application needs to integrate the Artisan Toolbox
 - parse the validated string with `Document::from()` or `Phone::from()`, passing the same enum cases. Persist `unmask()` as a string and use `mask()` for display
 - use `tryFrom()` for a nullable result, `isValid()` for a boolean, and `fake($type)` for tests. These APIs check structure and document check digits. Registry status and phone reachability require separate checks
 
+### 6. Manage S3 version history
+
+- check that the installed Core build includes the S3 versioning preview. Install the optional Laravel adapter with `composer require league/flysystem-aws-s3-v3:^3.25.1` and configure an S3 filesystem disk
+- run `php artisan core:s3-versioning status --disk=s3` to see `Unversioned`, `Enabled`, or `Suspended`. Use `enable` or `suspend` to change bucket-level versioning
+- run `php artisan core:s3-versioning list --disk=s3 --prefix=reports/` to find historical version IDs and `summary` to count versions, markers, and bytes
+- set positive integers in `core.s3_versioning.edited_days` and `core.s3_versioning.deleted_days` to override the 15-day and 30-day defaults
+- preview with `php artisan core:s3-versioning prune --disk=s3 --prefix=reports/`. Add `--apply` only when ready for permanent deletion. Coordinate the run with any tools that can remove versions by ID or change bucket versioning
+- use `ArtisanToolbox\Core\Facades\S3Versioning::disk('s3')` for the same operations in PHP. Core applies retention only while versioning is enabled and preserves current data versions and legacy null version IDs
+- expire a current delete marker after the deletion window, measured from when it was created. Core keeps the marker until all older entries are gone so a deleted object stays deleted
+- use a direct S3 disk with an empty root and prefix. Set `--prefix` or the facade method's prefix argument to limit queries and pruning to full bucket key prefixes
+- use `php artisan core:s3-versioning prune --disk=s3 --prefix=assets/ --depth=1` to preview folder partitioning synchronously. A positive depth splits that many levels. Each job processes its direct files, and the last level covers its entire subtree
+- add `--queued --connection=redis --queue=s3-pruning --apply` with a configured worker and shared persistent cache for routine cleanup. Schedule one `ArtisanToolbox\Core\Jobs\PruneS3Versions` root job per disk or independent prefix. Keep the queue retry interval or visibility timeout above the 60-second job timeout, and let each sweep finish before starting another
+- measure retention from the provider's timestamps. Amazon S3 can date multipart uploads from their start, so a long-running upload can make the predecessor eligible as soon as the upload completes
+
 ## Rules, References, and Templates
 
 Read before executing:
@@ -61,6 +75,7 @@ Read before executing:
 - `https://atb.dev.br/packages/core/translated-attributes/`
 - `https://atb.dev.br/packages/core/multi-domain-inertia/`
 - `https://atb.dev.br/docs/core/brazilian-values`
+- `https://atb.dev.br/docs/core/s3-versioning`
 
 ## Example
 

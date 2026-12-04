@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Features
+
+- Manage bucket versioning and object history on Laravel S3 disks through the `S3Versioning` facade and the `core:s3-versioning` command. Preview and schedule retention for overwritten and deleted objects using provider timestamps. A long-running multipart upload can make its predecessor eligible as soon as the upload completes on AWS.
+- Expire current S3 delete markers after the configured deletion window once every older entry for the key has been removed. Keep current data versions available.
+- Run S3 retention with `PruneS3Versions` through Laravel queues. Set a folder depth to distribute the sweep across child prefixes, and use the synchronous command to preview totals.
+
 ## [1.5.0] - 2026-11-27
 
 ### Features
