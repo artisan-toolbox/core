@@ -100,9 +100,10 @@ final class VersionPruneScan
             $pause = $pagesRead === $pageLimit && $next !== null;
             $lastKey = $page->lastKey();
             $splitHistory = $pause && $followingVersion !== null && $followingVersion->key === $lastKey;
+            $continuation = $pause ? $this->checkpoint($page, $splitHistory) : null;
 
-            if ($pause) {
-                $this->cursor = $this->checkpoint($page, $splitHistory);
+            if ($continuation !== null) {
+                $this->cursor = $continuation;
             }
 
             $seen = [];
@@ -112,7 +113,7 @@ final class VersionPruneScan
                 $this->validateHistory($version);
 
                 $older = $page->versions[$index + 1] ?? $followingVersion;
-                $preserve = $splitHistory && $this->cursor?->key === $version->key && $this->cursor->versionId === $version->versionId;
+                $preserve = $continuation !== null && $continuation->key === $version->key && $continuation->versionId === $version->versionId;
 
                 yield from $this->retention->inspect($version, $older, $preserve);
             }
