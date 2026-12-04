@@ -55,7 +55,7 @@ Use this skill when a Laravel application needs to integrate the Artisan Toolbox
 
 ### 6. Manage S3 version history
 
-- check that the installed Core build includes the S3 versioning preview. Install the optional Laravel adapter with `composer require league/flysystem-aws-s3-v3:^3.25.1` and configure an S3 filesystem disk
+- use Core 1.6.0 or later. Install the optional Laravel adapter with `composer require league/flysystem-aws-s3-v3:^3.25.1` and configure an S3 filesystem disk
 - run `php artisan core:s3-versioning status --disk=s3` to see `Unversioned`, `Enabled`, or `Suspended`. Use `enable` or `suspend` to change bucket-level versioning
 - run `php artisan core:s3-versioning list --disk=s3 --prefix=reports/` to find historical version IDs and `summary` to count versions, markers, and bytes
 - set positive integers in `core.s3_versioning.edited_days` and `core.s3_versioning.deleted_days` to override the 15-day and 30-day defaults
