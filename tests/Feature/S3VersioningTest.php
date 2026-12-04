@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use ArtisanToolbox\Core\Facades\S3Versioning;
 use ArtisanToolbox\Core\Jobs\PruneS3Versions;
+use ArtisanToolbox\Core\Storage\ObjectVersion;
 use ArtisanToolbox\Core\Storage\VersioningStatus;
+use ArtisanToolbox\Core\Storage\VersionPage;
 use Aws\CommandInterface;
 use Aws\MockHandler;
 use Aws\Result;
@@ -169,8 +171,6 @@ it('streams encoded bucket keys and both pagination markers across a split histo
 });
 
 it('treats numeric-looking keys as distinct continuation cursors', function () {
-    $this->withoutDeprecationHandling();
-
     $handler = mockS3Versioning(
         s3HistoryPage([s3HistoryEntry('0e1', 'null', 10, latest: true)], next: [
             'NextKeyMarker' => '0e1',
@@ -185,6 +185,15 @@ it('treats numeric-looking keys as distinct continuation cursors', function () {
 
     expect(S3Versioning::disk('archive')->versions()->pluck('key')->all())->toBe(['0e1', '0e2', '0e3'])
         ->and($handler)->toHaveCount(0);
+});
+
+it('reads the last key on version-only and folder-only pages without deprecated offsets', function () {
+    $version = new ObjectVersion('file', 'v1', new DateTimeImmutable, true, false, 1);
+    $this->withoutDeprecationHandling();
+
+    expect((new VersionPage([$version], [], null))->lastKey())->toBe('file')
+        ->and((new VersionPage([], ['folder/'], null))->lastKey())->toBe('folder/')
+        ->and((new VersionPage([], [], null))->lastKey())->toBeNull();
 });
 
 it('summarizes current and historic bytes without counting delete markers as objects', function () {
@@ -617,7 +626,7 @@ it('dispatches a root job on the chosen Laravel queue', function () {
         '--queue' => 's3-pruning',
     ])->expectsOutputToContain('S3 version retention queued.')->assertSuccessful();
 
-    Bus::assertDispatched(PruneS3Versions::class, fn (PruneS3Versions $job): bool => $job->disk === 'archive'
+    Bus::assertDispatched(fn (PruneS3Versions $job): bool => $job->disk === 'archive'
         && $job->prefix === 'assets/'
         && $job->depth === 1
         && $job->apply
@@ -631,6 +640,10 @@ it('dispatches a root job on the chosen Laravel queue', function () {
     config(['queue.connections.prune-failover' => ['driver' => 'failover', 'connections' => ['database', 'deferred']]]);
     $this->artisan('core:s3-versioning', ['action' => 'prune', '--queued' => true, '--connection' => 'prune-failover'])
         ->expectsOutputToContain('Use a durable Laravel queue connection with --queued.')
+        ->assertFailed();
+
+    $this->artisan('core:s3-versioning', ['action' => 'prune', '--queued' => true, '--connection' => 'database', '--queue' => ''])
+        ->expectsOutputToContain('Provide a queue name after --queue.')
         ->assertFailed();
 });
 
@@ -667,17 +680,13 @@ function drainS3PruneQueue(QueueContract $queue): int
         $job->fire();
         $processed++;
 
-        if ($processed > 10) {
-            throw new RuntimeException('Too many unexpected S3 prune jobs.');
-        }
+        throw_if($processed > 10, RuntimeException::class, 'Too many unexpected S3 prune jobs.');
     }
 
     return $processed;
 }
 
 it('hands off folder-only pages and resumes scans through a real Laravel queue', function () {
-    $this->withoutDeprecationHandling();
-
     withS3PruneQueue(function (QueueContract $queue): void {
         $handler = mockS3Versioning(
             s3VersioningEnabled(),

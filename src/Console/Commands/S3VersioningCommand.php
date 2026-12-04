@@ -105,8 +105,8 @@ final class S3VersioningCommand extends Command
 
         if ($this->option('queued') === true) {
             $connection = PruneS3Versions::requireDurableConnection($connection ?? config('queue.default'));
-            throw_if($queue !== null && (! is_string($queue) || $queue === ''), InvalidArgumentException::class, 'Provide a queue name after --queue.');
-            Bus::dispatch($job->onConnection($connection)->onQueue($queue));
+            $queueName = $this->queueName($queue);
+            Bus::dispatch($job->onConnection($connection)->onQueue($queueName));
             $this->info($apply ? 'S3 version retention queued.' : 'S3 version retention preview queued.');
 
             return self::SUCCESS;
@@ -118,5 +118,16 @@ final class S3VersioningCommand extends Command
         $this->line(($apply ? 'Applied' : 'Preview').' '.json_encode($report, JSON_THROW_ON_ERROR));
 
         return self::SUCCESS;
+    }
+
+    private function queueName(mixed $option): ?string
+    {
+        if ($option === null && ! $this->input->hasParameterOption('--queue')) {
+            return null;
+        }
+
+        throw_unless(is_string($option) && $option !== '', InvalidArgumentException::class, 'Provide a queue name after --queue.');
+
+        return $option;
     }
 }

@@ -139,9 +139,7 @@ final class VersionPruneScan
     {
         $lastKey = $page->lastKey();
 
-        if ($lastKey === null) {
-            throw new UnexpectedValueException('Cannot continue an empty S3 version page.');
-        }
+        throw_if($lastKey === null, UnexpectedValueException::class, 'Cannot continue an empty S3 version page.');
 
         if (! $splitHistory) {
             return new VersionCursor($lastKey);

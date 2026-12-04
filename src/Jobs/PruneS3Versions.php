@@ -58,7 +58,7 @@ final class PruneS3Versions implements ShouldQueue
         throw_if($depth > 0 && $prefix !== '' && ! str_ends_with($prefix, '/'), InvalidArgumentException::class, 'Use a trailing slash on the S3 prefix when splitting by folder.');
 
         $this->sweep = Str::uuid()->toString();
-        $this->expiresAt = now('UTC')->addDays(2)->toImmutable();
+        $this->expiresAt = DateTimeImmutable::createFromInterface(now('UTC')->addDays(2));
     }
 
     public function handle(S3Versioning $versioning): ?RetentionReport
@@ -209,7 +209,7 @@ final class PruneS3Versions implements ShouldQueue
 
     private function requireFreshSweep(): void
     {
-        throw_if($this->expiresAt <= now('UTC')->toImmutable(), RuntimeException::class, 'The queued S3 prune sweep expired. Start a new sweep.');
+        throw_if($this->expiresAt <= now('UTC'), RuntimeException::class, 'The queued S3 prune sweep expired. Start a new sweep.');
     }
 
     private function fork(string $prefix, int $depth, int $generation, ?VersionPruneScan $scan = null): self
