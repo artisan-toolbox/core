@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.1] - 2026-12-09
+
+### Refactoring
+
+- **Limit S3 bucket versioning to enabling and suspending** (`8cf64ce`)
+  Breaking change: `core:s3-versioning` now requires an explicit `enable` or `suspend` action. Running it without an action no longer shows status. The `status`, `list`, `summary`, and `prune` actions and the `--prefix`, `--depth`, `--queued`, `--connection`, `--queue`, and `--apply` options have been removed. The remaining actions accept `--disk` and otherwise use `core.s3_versioning.disk`, which defaults to `s3`. They require a writable, unscoped Laravel S3 disk with a bucket name, credentials, and no root or prefix. The `league/flysystem-aws-s3-v3` adapter remains an optional Composer dependency at the unchanged suggested range of `^3.25.1`, but is required to run the command. Suspension preserves existing versions and is rejected if versioning has never been enabled or the bucket reports an unknown status. Versioning updates now include a `Content-MD5` checksum of the exact SDK-generated XML for compatibility with S3-compatible providers that require it. The development guide now documents only the supported actions and their disk requirements.
+
+The `S3Versioning` facade, its underlying storage service and container binding, and the `PruneS3Versions` job have been removed. This also removes synchronous and queued pruning, the `ObjectVersion` and `RetentionReport` data types, and the internal pagination and prune-checkpoint helpers. Before upgrading, remove pruning schedules and dispatches and let pending pruning jobs finish or remove them from the queue. Remove the obsolete `s3_versioning.edited_days` and `s3_versioning.deleted_days` settings and migrate code that references the removed APIs. Use your storage provider to inspect object versions and manage retention.
+
 ## [Unreleased]
 
 ### Breaking changes
