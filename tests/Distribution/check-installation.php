@@ -112,7 +112,7 @@ try {
             exit(1);
         }
 
-        if ($console->call('core:s3-versioning', ['action' => 'status']) !== 1
+        if ($console->call('core:s3-versioning', ['action' => 'enable']) !== 1
             || ! str_contains($console->output(), 'Install league/flysystem-aws-s3-v3')
         ) {
             fwrite(STDERR, "The S3 versioning command did not explain that the S3 adapter is optional.\n");

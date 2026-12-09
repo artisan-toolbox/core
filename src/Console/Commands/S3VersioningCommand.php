@@ -4,88 +4,80 @@ declare(strict_types=1);
 
 namespace ArtisanToolbox\Core\Console\Commands;
 
-use ArtisanToolbox\Core\Jobs\PruneS3Versions;
-use ArtisanToolbox\Core\Storage\RetentionReport;
-use ArtisanToolbox\Core\Storage\S3Versioning;
+use Aws\Middleware;
 use Exception;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Bus;
+use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Filesystem\FilesystemManager;
 use InvalidArgumentException;
-use RuntimeException;
+use League\Flysystem\AwsS3V3\AwsS3V3Adapter as FlysystemS3Adapter;
+use LogicException;
+use Psr\Http\Message\RequestInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use UnexpectedValueException;
 
-#[Description('Inspect bucket versioning and preview or apply retention to S3 version history.')]
+#[Description('Enable or suspend versioning on an S3 bucket.')]
 #[Signature('core:s3-versioning
-    {action=status : status, enable, suspend, list, summary, or prune}
-    {--disk= : Name of a Laravel S3 disk}
-    {--prefix= : Limit list, summary, or prune to keys beginning with this prefix}
-    {--depth=0 : Number of folder levels to split during prune}
-    {--queued : Dispatch prune to a durable Laravel queue}
-    {--connection= : Laravel connection for queued pruning}
-    {--queue= : Laravel queue name for queued pruning}
-    {--apply : Permanently delete eligible versions during prune}')]
+    {action? : enable or suspend}
+    {--disk= : Name of a Laravel S3 disk}')]
 final class S3VersioningCommand extends Command
 {
-    public function handle(S3Versioning $versioning): int
+    public function handle(FilesystemManager $filesystems): int
     {
-        $action = $this->argument('action');
-        $prefix = $this->option('prefix');
-        $apply = $this->option('apply') === true;
-        $disk = $this->option('disk');
+        $name = $this->option('disk');
 
         try {
-            throw_if($this->input->hasParameterOption('--disk') && (! is_string($disk) || $disk === ''), InvalidArgumentException::class, 'Provide a disk name after --disk.');
+            throw_if($this->input->hasParameterOption('--disk') && (! is_string($name) || $name === ''), InvalidArgumentException::class, 'Provide a disk name after --disk.');
 
-            throw_if($this->input->hasParameterOption('--prefix') && (! is_string($prefix) || $prefix === ''), InvalidArgumentException::class, 'Provide a nonempty key prefix after --prefix, or omit the option for the whole bucket.');
+            $status = match ($this->argument('action')) {
+                'enable' => 'Enabled',
+                'suspend' => 'Suspended',
+                default => throw new InvalidArgumentException('Choose enable or suspend.'),
+            };
 
-            throw_unless(in_array($action, ['status', 'enable', 'suspend', 'list', 'summary', 'prune'], true), InvalidArgumentException::class, 'Choose status, enable, suspend, list, summary, or prune.');
+            $name ??= config('core.s3_versioning.disk', 's3');
 
-            throw_if($apply && $action !== 'prune', InvalidArgumentException::class, 'Use --apply only with prune.');
+            throw_if(! is_string($name) || $name === '', InvalidArgumentException::class, 'S3 versioning requires a named filesystem disk.');
+            throw_unless(class_exists(FlysystemS3Adapter::class), LogicException::class, 'Install league/flysystem-aws-s3-v3 to manage S3 bucket versioning.');
 
-            throw_if($prefix !== null && ! in_array($action, ['list', 'summary', 'prune'], true), InvalidArgumentException::class, 'Bucket versioning applies to the whole bucket. Use --prefix only with list, summary, or prune.');
+            $this->validateDisk($name, config("filesystems.disks.{$name}", []));
+            $disk = $filesystems->disk($name);
 
-            throw_if($action !== 'prune' && $this->input->hasParameterOption(['--depth', '--queued', '--connection', '--queue']), InvalidArgumentException::class, 'Folder depth and queue options are available only for prune.');
+            throw_unless($disk instanceof AwsS3V3Adapter, InvalidArgumentException::class, "Disk [{$name}] must use the Laravel S3 adapter.");
 
-            $disk = is_string($disk) ? $disk : null;
-            $prefix = is_string($prefix) ? $prefix : '';
+            $config = $disk->getConfig();
+            $this->validateDisk($name, $config);
+            $bucket = $config['bucket'] ?? null;
 
-            if ($action === 'prune') {
-                return $this->prune($disk, $prefix, $apply);
+            throw_if(! is_string($bucket) || $bucket === '', InvalidArgumentException::class, "Disk [{$name}] requires an S3 bucket name.");
+
+            $client = $disk->getClient();
+
+            if ($status === 'Suspended') {
+                $current = $client->getBucketVersioning(['Bucket' => $bucket])['Status'];
+
+                throw_if($current === null, LogicException::class, 'S3 versioning has never been enabled on this bucket.');
+                throw_unless(in_array($current, ['Enabled', 'Suspended'], true), UnexpectedValueException::class, 'S3 returned an unknown bucket versioning status.');
             }
 
-            $bucket = $versioning->disk($disk);
+            $command = $client->getCommand('PutBucketVersioning', [
+                'Bucket' => $bucket,
+                'VersioningConfiguration' => ['Status' => $status],
+            ]);
 
-            switch ($action) {
-                case 'status':
-                    $this->line($bucket->status()->value);
+            // Some S3-compatible providers require the checksum of the exact XML sent by the SDK.
+            $command->getHandlerList()->appendBuild(Middleware::mapRequest(
+                static fn (RequestInterface $request): RequestInterface => $request->withHeader(
+                    'Content-MD5',
+                    base64_encode(Utils::hash($request->getBody(), 'md5', true)),
+                ),
+            ));
 
-                    break;
-                case 'enable':
-                    $bucket->enable();
-                    $this->info('Requested Enabled bucket versioning.');
-
-                    break;
-                case 'suspend':
-                    $bucket->suspend();
-                    $this->info('Requested Suspended bucket versioning.');
-
-                    break;
-                case 'list':
-                    foreach ($bucket->versions($prefix) as $version) {
-                        $this->output->writeln(json_encode([
-                            ...get_object_vars($version),
-                            'lastModified' => $version->lastModified->format(DATE_RFC3339_EXTENDED),
-                        ], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
-                    }
-
-                    break;
-                case 'summary':
-                    $this->line(json_encode($bucket->summary($prefix), JSON_THROW_ON_ERROR));
-
-                    break;
-            }
+            $client->execute($command);
+            $this->info("Requested {$status} bucket versioning.");
 
             return self::SUCCESS;
         } catch (Exception $error) {
@@ -95,39 +87,15 @@ final class S3VersioningCommand extends Command
         }
     }
 
-    private function prune(?string $disk, string $prefix, bool $apply): int
+    /** @param array<string, mixed> $config */
+    private function validateDisk(string $name, array $config): void
     {
-        $depth = filter_var($this->option('depth'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-        throw_if($depth === false, InvalidArgumentException::class, 'S3 prune depth must be a nonnegative integer.');
-        $job = new PruneS3Versions($disk, $prefix, $depth, $apply);
-        $connection = $this->option('connection');
-        $queue = $this->option('queue');
+        throw_if(
+            ($config['driver'] ?? null) === 'scoped' || ($config['root'] ?? '') !== '' || ($config['prefix'] ?? '') !== '',
+            InvalidArgumentException::class,
+            "Disk [{$name}] is scoped. Bucket versioning requires an S3 disk with an empty root and prefix.",
+        );
 
-        if ($this->option('queued') === true) {
-            $connection = PruneS3Versions::requireDurableConnection($connection ?? config('queue.default'));
-            $queueName = $this->queueName($queue);
-            Bus::dispatch($job->onConnection($connection)->onQueue($queueName));
-            $this->info($apply ? 'S3 version retention queued.' : 'S3 version retention preview queued.');
-
-            return self::SUCCESS;
-        }
-
-        throw_if($connection !== null || $queue !== null, InvalidArgumentException::class, 'Use --queued with --connection or --queue.');
-        $report = Bus::dispatchNow($job);
-        throw_unless($report instanceof RetentionReport, RuntimeException::class, 'S3 pruning did not return a retention report.');
-        $this->line(($apply ? 'Applied' : 'Preview').' '.json_encode($report, JSON_THROW_ON_ERROR));
-
-        return self::SUCCESS;
-    }
-
-    private function queueName(mixed $option): ?string
-    {
-        if ($option === null && ! $this->input->hasParameterOption('--queue')) {
-            return null;
-        }
-
-        throw_unless(is_string($option) && $option !== '', InvalidArgumentException::class, 'Provide a queue name after --queue.');
-
-        return $option;
+        throw_if((bool) ($config['read-only'] ?? false), LogicException::class, 'A read-only S3 disk cannot change versioning.');
     }
 }

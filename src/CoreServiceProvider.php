@@ -6,7 +6,6 @@ namespace ArtisanToolbox\Core;
 
 use ArtisanToolbox\Core\Console\Commands\CoreCommand;
 use ArtisanToolbox\Core\Console\Commands\S3VersioningCommand;
-use ArtisanToolbox\Core\Storage\S3Versioning;
 use ArtisanToolbox\Core\Support\Sifter;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -23,7 +22,6 @@ class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/core.php', 'core');
 
         $this->app->singleton(Core::class);
-        $this->app->singleton(S3Versioning::class);
     }
 
     /**

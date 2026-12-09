@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Breaking changes
+
+- Keep `core:s3-versioning enable` and `core:s3-versioning suspend` as bucket utilities. Remove the `status`, `list`, `summary`, and `prune` actions, the `S3Versioning` facade, and the `PruneS3Versions` job. Before upgrading, remove pruning schedules, dispatches, and the `edited_days` and `deleted_days` configuration keys. Let pending pruning jobs finish or remove them from the queue. Use your storage provider to inspect versions and manage retention.
+
 ## [1.6.0] - 2026-12-04
 
 ### Features
