@@ -6,6 +6,10 @@ namespace ArtisanToolbox\Core;
 
 use ArtisanToolbox\Core\Console\Commands\CoreCommand;
 use ArtisanToolbox\Core\Console\Commands\S3VersioningCommand;
+use ArtisanToolbox\Core\Macros\CollectionMacro;
+use ArtisanToolbox\Core\Macros\NumberMacro;
+use ArtisanToolbox\Core\Macros\StrMacro;
+use ArtisanToolbox\Core\Support\Regex;
 use ArtisanToolbox\Core\Support\Sifter;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -22,6 +26,7 @@ class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/core.php', 'core');
 
         $this->app->singleton(Core::class);
+        $this->app->singleton(Regex::class);
     }
 
     /**
@@ -29,6 +34,10 @@ class CoreServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        CollectionMacro::register();
+        NumberMacro::register();
+        StrMacro::register();
+
         Arr::macro('sift', fn (iterable $items): array => Sifter::toArray($items));
 
         Collection::macro('sift', function (): Collection {

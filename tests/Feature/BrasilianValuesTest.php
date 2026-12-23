@@ -165,3 +165,15 @@ it('works with nullable fields and reports non-string values through Laravel err
         ->and($invalid->errors()->first('tax_id'))->toBe('The tax id must be a valid Brazilian document.')
         ->and($invalid->errors()->first('phone'))->toBe('The phone must be a valid Brazilian phone number.');
 });
+
+it('reports Brazilian document and phone validation errors in Spanish', function () {
+    app()->setLocale('es');
+
+    $invalid = Validator::make(['documento' => '000', 'teléfono' => '00'], [
+        'documento' => [new DocumentRule],
+        'teléfono' => [new PhoneRule],
+    ]);
+
+    expect($invalid->errors()->first('documento'))->toBe('El campo documento debe ser un documento brasileño válido.')
+        ->and($invalid->errors()->first('teléfono'))->toBe('El campo teléfono debe ser un número de teléfono brasileño válido.');
+});

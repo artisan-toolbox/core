@@ -20,6 +20,12 @@ it('loads the package translations', function () {
     expect(trans('core::messages.placeholder'))->toBe('Core placeholder translation.');
 });
 
+it('loads Spanish package translations', function () {
+    app()->setLocale('es');
+
+    expect(trans('core::messages.placeholder'))->toBe('Traducción de ejemplo de Core.');
+});
+
 it('loads the package views', function () {
     expect(view()->exists('core::placeholder'))->toBeTrue();
 });

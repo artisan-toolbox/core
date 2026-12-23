@@ -11,6 +11,14 @@ The `S3Versioning` facade, its underlying storage service and container binding,
 
 ## [Unreleased]
 
+### Features
+
+- Convert collection entries and object properties into key/value rows with `toKeyValueFromArray()` and `toKeyValueFromObject()`. Choose the output field names and copy extra object properties when needed.
+- Implement `ArrayableEnum` with `HasArrayableEnum` to produce maps of backed enum labels, collections of key/value rows, or custom array payloads. Filter by backing value and sort using the application locale or numeric ordering.
+- Spell currency amounts with `Number::spellCurrency()` and round decimal values to a multiple with `Number::roundAsMultipleOf()`. Currency spelling requires Intl and decimal rounding requires BCMath.
+- Provide Spanish (`es`) translations for currency spelling, Brazilian document and phone validation messages, and the package placeholder message.
+- Apply character masks and format personal names using `Str` and `Stringable` macros. Use the `Regex` facade or service to extract hashtags, check common text formats, and filter characters.
+
 ### Breaking changes
 
 - Keep `core:s3-versioning enable` and `core:s3-versioning suspend` as bucket utilities. Remove the `status`, `list`, `summary`, and `prune` actions, the `S3Versioning` facade, and the `PruneS3Versions` job. Before upgrading, remove pruning schedules, dispatches, and the `edited_days` and `deleted_days` configuration keys. Let pending pruning jobs finish or remove them from the queue. Use your storage provider to inspect versions and manage retention.

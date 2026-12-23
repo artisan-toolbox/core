@@ -36,6 +36,8 @@
         "rector/rector": "^2.6.2"
     },
     "suggest": {
+        "ext-bcmath": "Required for decimal rounding to a multiple with Number::roundAsMultipleOf().",
+        "ext-intl": "Required for locale-aware enum sorting and Number::spellCurrency().",
         "league/flysystem-aws-s3-v3": "Required by the S3 bucket versioning command (^3.25.1)."
     },
     "autoload": {

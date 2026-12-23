@@ -1,7 +1,7 @@
 ---
 name: core-development
 description: >
-  Apply Artisan Toolbox Core conditional arrays, translated model attributes, cross-domain Inertia middleware, Brazilian CPF, CNPJ, and phone validation, and S3 bucket versioning in Laravel applications.
+  Apply Artisan Toolbox Core conditional arrays, enum and collection key/value conversion, currency spelling and decimal rounding, string formatting, Regex validation and filtering, translated model attributes, cross-domain Inertia middleware, Brazilian CPF, CNPJ, and phone validation, and S3 bucket versioning in Laravel applications.
 license: MIT
 metadata:
   author: Allan Mariucci Carvalho
@@ -60,6 +60,30 @@ Use this skill when a Laravel application needs to integrate the Artisan Toolbox
 - run `php artisan core:s3-versioning enable --disk=s3` to request `Enabled` or `php artisan core:s3-versioning suspend --disk=s3` to request `Suspended`. Artisan prints the requested state on success. Suspending leaves existing versions in the bucket
 - omit `--disk` to use `core.s3_versioning.disk`, which defaults to `s3`
 
+### 7. Build key/value lists from collections and enums
+
+- check that the installed Core build contains the new APIs. They are available in the development preview
+- call `collect(['draft' => 'Draft'])->toKeyValueFromArray()` for a reindexed collection containing `['key' => 'draft', 'value' => 'Draft']`
+- use `toKeyValueFromObject('id', 'name', keysToPreserve: ['hex' => 'color'])` for a collection of objects with these properties. The result retains the outer collection keys
+- implement `ArtisanToolbox\Core\Enum\ArrayableEnum` and use `ArtisanToolbox\Core\Enum\HasArrayableEnum` on a backed enum. Override `label()` for custom display text
+- call `toEnumArray()` for a backing-value-to-label map, `toKeyValue()` for key/value rows, or `toEnumArrayable()` for a list of case arrays when the enum also implements Laravel's `Arrayable`
+- pass `sortFlags: null` to preserve declaration order, `only` or `except` to filter by backing value, and `direction: SORT_DESC` for descending order. Locale-aware sorting requires Intl
+- pass `'value', 'label'` as the first two arguments to `toKeyValue()` or `toKeyValueFromArray()` when a consumer expects those field names
+
+### 8. Format numbers and strings
+
+- check that the installed Core build contains the preview macros. Use `Illuminate\Support\Number::spellCurrency(12.20, 'USD', 'en')` with Intl to produce `twelve dollars and twenty cents`
+- currency labels are available in English (`en`), Brazilian Portuguese (`pt_BR`), and Spanish (`es`), including regional Spanish locales such as `es_ES` and `es-MX`
+- enable BCMath and call `Number::roundAsMultipleOf('1.025', '0.01', RoundingMode::HalfAwayFromZero)->value` for the exact decimal result `'1.03'`. Pass positive steps and use `min` and `max` to clamp after rounding
+- call `Illuminate\Support\Str::applyMask('12345', '000-00')` to produce `'123-45'`. Placeholders `0`, `A`, and `S` represent ASCII digits, alphanumeric characters, and letters. Escape literals with a backslash
+- call `Str::personalName('ANA MARIA DE SOUZA')` to produce `'Ana Maria de Souza'`. Both string formatters are also available fluently on `Stringable`
+
+### 9. Validate and filter text
+
+- import `ArtisanToolbox\Core\Facades\Regex` or inject `ArtisanToolbox\Core\Support\Regex` after installing a preview build containing the APIs
+- use `isEmail()`, `isHexColor()`, `isIPv4Address()`, `isIPv6Address()`, `isIPAddress()`, `isURL()`, `isLikePhpVariableChars()`, and `isSequenceOfUniqueChar()` for boolean format checks
+- use `getHashtags()` to extract hashtags, `onlyAlpha()` to retain letters, `onlyAlphaNumeric()` for letters and digits, and `onlyNumeric()` for ASCII digits. The filters accept null and return an empty string
+
 ## Rules, References, and Templates
 
 Read before executing:
@@ -69,6 +93,10 @@ Read before executing:
 - `https://atb.dev.br/packages/core/multi-domain-inertia/`
 - `https://atb.dev.br/docs/core/brazilian-values`
 - `https://atb.dev.br/docs/core/s3-versioning`
+- `https://atb.dev.br/docs/core/key-value`
+- `https://atb.dev.br/docs/core/number-formatting`
+- `https://atb.dev.br/docs/core/string-formatting`
+- `https://atb.dev.br/docs/core/regex`
 
 ## Example
 

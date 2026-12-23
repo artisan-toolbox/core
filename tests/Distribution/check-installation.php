@@ -54,8 +54,13 @@ try {
         use ArtisanToolbox\Core\Brasilian\PhoneType;
         use ArtisanToolbox\Core\Brasilian\Rules\DocumentRule;
         use ArtisanToolbox\Core\Brasilian\Rules\PhoneRule;
+        use ArtisanToolbox\Core\Enum\ArrayableEnum;
+        use ArtisanToolbox\Core\Enum\HasArrayableEnum;
+        use ArtisanToolbox\Core\Facades\Regex;
         use Illuminate\Contracts\Console\Kernel;
         use Illuminate\Support\Facades\Validator;
+        use Illuminate\Support\Number;
+        use Illuminate\Support\Str;
 
         require 'vendor/autoload.php';
         $app = Illuminate\Foundation\Application::configure(getcwd())->create();
@@ -75,6 +80,37 @@ try {
 
         if ($result !== ['name' => 'Ada']) {
             fwrite(STDERR, "The installed Core package did not filter the payload.\n");
+
+            exit(1);
+        }
+
+        enum Status: string implements ArrayableEnum
+        {
+            use HasArrayableEnum;
+
+            case Draft = 'draft';
+        }
+
+        if (Status::toKeyValue(sortFlags: null)->all() !== [['key' => 'draft', 'value' => 'draft']]
+            || collect(['draft' => 'Draft'])->toKeyValueFromArray()->all() !== [['key' => 'draft', 'value' => 'Draft']]
+            || Str::applyMask('12345', '000-00') !== '123-45'
+            || ! Regex::isIPv6Address('2001:db8::1')
+            || ! Number::hasMacro('spellCurrency')
+            || ! Number::hasMacro('roundAsMultipleOf')
+        ) {
+            fwrite(STDERR, "The installed Core package did not expose its enum and utility APIs.\n");
+
+            exit(1);
+        }
+
+        if (extension_loaded('intl') && Number::spellCurrency(1.25, 'USD', 'en') !== 'one dollar and twenty-five cents') {
+            fwrite(STDERR, "The installed Core package could not spell a currency amount.\n");
+
+            exit(1);
+        }
+
+        if (extension_loaded('bcmath') && Number::roundAsMultipleOf('1.025', '0.01', RoundingMode::HalfAwayFromZero)->value !== '1.03') {
+            fwrite(STDERR, "The installed Core package could not round a decimal value.\n");
 
             exit(1);
         }
@@ -120,7 +156,7 @@ try {
             exit(1);
         }
 
-        echo "Laravel discovered Core. Sift, Brazilian values, and the bundled Boost skill are available. S3 support is opt-in.\n";
+        echo "Laravel discovered Core. Sift, enum and utility APIs, Brazilian values, and the bundled Boost skill are available. S3 support is opt-in.\n";
         PHP], $application)->mustRun($streamOutput);
 } finally {
     $files->deleteDirectory($directory);
