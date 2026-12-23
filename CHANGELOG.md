@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.7.0] - 2026-12-23
+
+### Features
+
+- **Add key/value conversions, formatting, and text helpers** (`f77557b`)
+  Adds backed-enum helpers that map backing values to labels, produce key/value rows with configurable field names, and expose case payloads for enums that implement Laravel’s Arrayable contract. Enums can override labels, filter cases by backing value, preserve declaration order, or sort results numerically or by locale. Locale-aware sorting uses app.locale and requires Intl.
+
+Registers Laravel macros without replacing existing methods or macros. Collection::toKeyValueFromArray() creates a reindexed list of key/value rows without mutating the source. Collection::toKeyValueFromObject() preserves the original collection keys, reads values from nested Laravel data paths, and can retain or rename additional properties. Both default to key and value as field names and reject identical names.
+
+Adds Number::spellCurrency() for localized currency wording, including cents, translation fallbacks, and Spanish masculine number forms. Number::roundAsMultipleOf() rounds decimals to a specified step and rounding mode, then applies optional bounds. It requires BCMath and returns BcMath\Number; because bounds are applied after rounding, a returned bound need not be a multiple of the step. Also adds the applyMask() and personalName() string helpers and registers a singleton-backed Regex facade.
+
+Documents the collection conversion helpers and adds tests for enum labels, filtering, payload conversion, locale and precision-sensitive sorting, invalid inputs, and collection conversion behavior. The type coverage check now verifies native types by reflection before crediting source traits omitted by Pest and fails if required types are missing. No breaking public API changes or migrations are shown.
+
 ## [1.6.1] - 2026-12-09
 
 ### Refactoring
